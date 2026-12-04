@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#7ed3ff">
+<title>Rope Team - فريق الحبل</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#7ed3ff;font-family:"Trebuchet MS","Segoe UI",Tahoma,sans-serif}
+  canvas{display:block;width:100vw;height:100vh}
+  #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#7ed3ff,#c9f0ff)}
+  .card{background:#fff;border:5px solid #2b2b3a;border-radius:28px;box-shadow:0 8px 0 #2b2b3a;padding:26px 30px;width:340px;text-align:center}
+  h1{margin:0 0 4px;font-size:34px;color:#ff5a5f;text-shadow:2px 2px 0 #2b2b3a}
+  p{margin:6px 0 14px;color:#444}
+  input{width:100%;box-sizing:border-box;font-size:20px;padding:10px;border:4px solid #2b2b3a;border-radius:16px;margin-bottom:12px;text-align:center;font-family:inherit}
+  button{font-family:inherit;font-size:20px;font-weight:bold;padding:11px 18px;border:4px solid #2b2b3a;border-radius:18px;background:#ffd23f;box-shadow:0 5px 0 #2b2b3a;cursor:pointer;margin:4px;color:#2b2b3a}
+  button:active{transform:translateY(4px);box-shadow:0 1px 0 #2b2b3a}
+  button.green{background:#4cd964}
+  #err{color:#d00;min-height:22px;font-weight:bold}
+  #hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;direction:ltr}
+  .pill{background:#fff;border:4px solid #2b2b3a;border-radius:18px;padding:6px 14px;font-weight:bold;font-size:18px;box-shadow:0 4px 0 #2b2b3a;pointer-events:auto}
+  #help{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#fffbe0;border:4px solid #2b2b3a;border-radius:18px;padding:6px 16px;font-weight:bold;font-size:15px;box-shadow:0 4px 0 #2b2b3a;direction:rtl;white-space:nowrap}
+  #banner{position:fixed;top:30%;left:0;right:0;text-align:center;font-size:56px;font-weight:900;color:#ffd23f;-webkit-text-stroke:3px #2b2b3a;text-shadow:0 6px 0 #2b2b3a;display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="lobby"><div class="card">
+  <h1>🪢 Rope Team</h1>
+  <p>مربوطين بحبل. محدش يعدي لوحده!</p>
+  <input id="name" maxlength="12" placeholder="اسمك">
+  <input id="room" maxlength="4" placeholder="كود الغرفة (لو داخل غرفة)" style="text-transform:uppercase">
+  <div><button class="green" id="create">افتح غرفة جديدة</button></div>
+  <div><button id="join">ادخل الغرفة</button></div>
+  <div id="err"></div>
+</div></div>
+<div id="hud" style="display:none">
+  <div class="pill" id="roomPill"></div>
+  <div class="pill" id="statPill"></div>
+  <div style="display:flex;gap:8px"><div class="pill" id="mic" style="cursor:pointer">🔇 شغّل الميكروفون</div><div class="pill" id="restart" style="cursor:pointer">↩ آخر checkpoint (R)</div><div class="pill" id="addbot" style="cursor:pointer">🤖 +</div><div class="pill" id="rmbot" style="cursor:pointer">🤖 −</div><div class="pill" id="copy" style="cursor:pointer">📋 انسخ لينك الدعوة</div></div>
+</div>
+<div id="help" style="display:none">⬅️➡️ / A D تحرك · ⬆️ / W / مسافة نط · Shift أو E اسحب اللي جنبك بالحبل</div>
+<div id="banner">كملتوها! 🎉</div>
+<script src="voice.js"></script>
+<script src="game.js"></script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}))</script>
+</body>
+</html>
