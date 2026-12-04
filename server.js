@@ -9,6 +9,7 @@ const pub = path.join(__dirname, 'public');
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 const server = http.createServer((req, res) => {
   let p = req.url.split('?')[0];
+  if (p === '/ping') { res.writeHead(200, { 'Cache-Control': 'no-store' }); return res.end('ok'); }
   if (p === '/') p = '/index.html';
   const f = path.join(pub, path.normalize(p).replace(/^(\.\.[\/\\])+/, ''));
   if (!f.startsWith(pub)) { res.writeHead(403); return res.end(); }

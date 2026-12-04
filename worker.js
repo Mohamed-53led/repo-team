@@ -31,6 +31,7 @@ export class GameHub extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/ping') return new Response('ok', { headers: { 'cache-control': 'no-store' } });
     if (url.pathname === '/info') {
       let doColo = '?'; try { const r = await env.HUB.get(env.HUB.idFromName('main')).fetch(new Request(url.origin + '/colo')); doColo = await r.text(); } catch (e) { doColo = 'err'; }
       return new Response(JSON.stringify({ edgeColo: request.cf && request.cf.colo, edgeCountry: request.cf && request.cf.country, durableObjectColo: doColo }), { headers: { 'content-type': 'application/json' } });
