@@ -32,6 +32,24 @@ function predStep(dt) {
   if (hits(p.x, p.y)) { const s = Math.sign(dx); let g = 0; while (hits(p.x, p.y) && g++ < 400) p.x -= s * 0.5; p.vx = 0; }
 }
 
+// ---- reconciliation: compare the server position with where WE were one round trip ago ----
+let rtt = 120; const hist = [];
+function histAt(t) {
+  if (!hist.length) return null;
+  if (t <= hist[0].t) return hist[0];
+  for (let i = hist.length - 1; i > 0; i--) if (hist[i - 1].t <= t) { const p = hist[i - 1], q = hist[i], f = q.t === p.t ? 0 : (t - p.t) / (q.t - p.t); return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f }; }
+  return hist[hist.length - 1];
+}
+function reconcile(a) {
+  if (!a[3]) { pred = null; hist.length = 0; return; }
+  if (!pred) { pred = { x: a[1], y: a[2], vx: a[5], vy: 0, og: !!a[6], coyote: 0, buf: 0, prevJ: 0 }; hist.length = 0; return; }
+  const h = histAt(performance.now() - rtt);
+  const ex = a[1] - (h ? h.x : pred.x), ey = a[2] - (h ? h.y : pred.y);
+  if (Math.hypot(ex, ey) > 220) { pred.x = a[1]; pred.y = a[2]; pred.vx = a[5]; pred.vy = 0; pred.og = !!a[6]; hist.length = 0; return; }
+  pred.x += ex * 0.12; pred.y += ey * 0.12; // soft pull, never a snap
+}
+setInterval(() => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); }, 1000);
+
 function resize() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
 addEventListener('resize', resize); resize();
 
@@ -55,13 +73,13 @@ function connect(create) {
       history.replaceState(null, '', '?room=' + roomCode);
       requestAnimationFrame(loop);
     } else if (m.t === 'rtc') { RTVoice.onSignal(m); }
+    else if (m.t === 'pong') { const r = performance.now() - m.c; rtt = rtt * 0.6 + r * 0.4; }
     else if (m.t === 'level') { LV = m.level; $('roomPill').textContent = 'الغرفة: ' + roomCode + ' · ' + (LV.idx + 1) + '/' + LV.count + ' ' + LV.name; pred = null; doorOpen = {}; platesP = ''; view = {}; }
     else if (m.t === 'roster') { roster = {}; m.players.forEach(p => roster[p.id] = p); RTVoice.sync(m.players.filter(p => !p.bot).map(p => p.id)); }
     else if (m.t === 'state') { snap = m; doorOpen = {}; m.d.forEach(d => doorOpen[d] = 1); platesP = m.pl;
       for (const a of m.p) { const v = view[a[0]] || (view[a[0]] = { x: a[1], y: a[2], sq: 0 });
         v.tx = a[1]; v.ty = a[2]; v.alive = a[3]; v.pull = a[4]; v.vx = a[5]; v.g = a[6];
-        if (a[0] === me) { v.srv = { x: a[1], y: a[2] };
-          if (!a[3]) pred = null; else if (!pred || Math.hypot(pred.x - a[1], pred.y - a[2]) > 90) pred = { x: a[1], y: a[2], vx: a[5], vy: 0, og: !!a[6], coyote: 0, buf: 0, prevJ: 0 }; } }
+        if (a[0] === me) { reconcile(a); } }
       const ids = new Set(m.p.map(a => a[0])); for (const k in view) if (!ids.has(+k)) delete view[k];
       $('statPill').textContent = '👥 ' + m.p.length + ' لاعبين · ⏱ ' + m.time + 'ث · 💀 ' + m.deaths;
       $('banner').style.display = m.fin ? 'block' : 'none';
@@ -219,9 +237,7 @@ function loop(now) {
   ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
   if (pred && LV.phys) {
     let rem = dt; while (rem > 0) { const h = Math.min(rem, 1 / 120); predStep(h); rem -= h; }
-    const mv = view[me];
-    if (mv && mv.srv) { const moving = keys.ArrowLeft || keys.ArrowRight || keys.KeyA || keys.KeyD; const f = (moving ? 0.03 : 0.2) * Math.min(2, dt * 60);
-      pred.x += (mv.srv.x - pred.x) * f; if (pred.og || !moving) pred.y += (mv.srv.y - pred.y) * f; }
+    hist.push({ t: performance.now(), x: pred.x, y: pred.y }); while (hist.length > 1 && hist[0].t < performance.now() - 3000) hist.shift();
   }
   for (const k in view) { const v = view[k]; if (v.tx === undefined) continue; if (+k === me && pred) { v.x = pred.x; v.y = pred.y; v.vx = pred.vx; v.g = pred.og ? 1 : 0; continue; } const f = 1 - Math.pow(0.0005, dt); v.x += (v.tx - v.x) * f; v.y += (v.ty - v.y) * f; }
   const T = LV.TILE;
@@ -243,5 +259,5 @@ function loop(now) {
   // dead markers
   ids.forEach(id => { const v = view[id]; if (v && !v.alive && roster[id] && id === me) { ctx.font = 'bold 28px Trebuchet MS'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = OUT; ctx.lineWidth = 6; ctx.strokeText('اتخبطت! هترجع حالًا', vw / 2, vh / 2); ctx.fillText('اتخبطت! هترجع حالًا', vw / 2, vh / 2); } });
 }
-window.__rt = { get snap() { return snap; }, keys, dbgX: () => pred && Math.round(pred.x) };
+window.__rt = { get snap() { return snap; }, keys, dbgX: () => pred && Math.round(pred.x), dbgY: () => pred && pred.y, get rtt() { return rtt; } };
 })();

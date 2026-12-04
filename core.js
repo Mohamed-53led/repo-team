@@ -247,6 +247,8 @@ function onConnect(ws) {
     } else if (m.t === 'restart' && ws.room) {
       const room = ws.room;
       room.players.forEach(p => spawnPlayer(room, p));
+    } else if (m.t === 'ping') {
+      send(ws, { t: 'pong', c: m.c });
     } else if (m.t === 'input' && ws.player) {
       const i = ws.player.input; i.l = m.l ? 1 : 0; i.r = m.r ? 1 : 0; i.j = m.j ? 1 : 0; i.pull = m.pull ? 1 : 0;
     }
