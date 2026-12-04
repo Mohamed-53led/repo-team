@@ -1,0 +1,8 @@
+{
+  "name": "rope-team",
+  "version": "1.1.0",
+  "description": "Online co-op rope game",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "local": "node start.js" },
+  "engines": { "node": ">=18" }
+}
