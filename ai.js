@@ -107,7 +107,6 @@ function thinkBots(room, LEVEL, solidAt) {
       inp = ai.goTo(b, tx, false);
     }
     b.input = inp;
-    if (process.env.DBG && room.tick % 240 === 0) console.log('DBG', b.id, b.auto ? 'auto' : 'bot', Math.round(b.x/32*10)/10, JSON.stringify(inp), pl ? JSON.stringify(pl) : '-', 'door', door && door.id, door && room.doorOpen[door.id], 'wallFirst', wallFirst, b.onGround, Math.round(b.vx));
   });
 }
 module.exports = { thinkBots };

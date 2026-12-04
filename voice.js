@@ -20,21 +20,25 @@ function mk(id) {
   };
   pc.onicecandidate = e => { if (e.candidate) send({ t: 'rtc', to: id, data: { c: e.candidate } }); };
   pc.onnegotiationneeded = async () => {
+    if (myId > id) return; // lower id always makes the offer, so offers never collide
     try { P.making = true; await pc.setLocalDescription(); send({ t: 'rtc', to: id, data: { d: pc.localDescription } }); }
     catch (e) { console.log('neg err', e.message); } finally { P.making = false; }
   };
   peers[id] = P; return P;
 }
-async function onSignal(m) {
-  const id = m.from; const P = peers[id] || mk(id), pc = P.pc, d = m.data;
-  try {
-    if (d.d) {
-      const clash = d.d.type === 'offer' && (P.making || pc.signalingState !== 'stable');
-      if (clash && !P.polite) return;
-      await pc.setRemoteDescription(d.d);
-      if (d.d.type === 'offer') { await pc.setLocalDescription(); send({ t: 'rtc', to: id, data: { d: pc.localDescription } }); }
-    } else if (d.c) { try { await pc.addIceCandidate(d.c); } catch (e) {} }
-  } catch (e) {}
+function onSignal(m) {
+  const P = peers[m.from] || mk(m.from);
+  P.chain = (P.chain || Promise.resolve()).then(() => handle(P, m.data)).catch(e => console.log('handle err', e.message));
+}
+async function handle(P, d) {
+  const pc = P.pc, id = P.id;
+  if (d.d) {
+    await pc.setRemoteDescription(d.d);
+    for (const c of P.queue.splice(0)) { try { await pc.addIceCandidate(c); } catch (e) {} }
+    if (d.d.type === 'offer') { await pc.setLocalDescription(); send({ t: 'rtc', to: id, data: { d: pc.localDescription } }); }
+  } else if (d.c) {
+    if (!pc.remoteDescription) P.queue.push(d.c); else { try { await pc.addIceCandidate(d.c); } catch (e) {} }
+  }
 }
 function sync(ids) {
   ids = ids.filter(i => i !== myId);
@@ -52,6 +56,7 @@ async function toggle() {
   }
   local.getAudioTracks().forEach(t => t.enabled = true); micOn = true; ctxA(); return micOn;
 }
+setInterval(() => { for (const id in peers) { const P = peers[id]; if (myId < +id && P.pc.connectionState !== 'connected' && P.pc.connectionState !== 'connecting') { P.bad = (P.bad || 0) + 1; if (P.bad >= 2) { P.bad = 0; try { P.pc.restartIce(); } catch (e) {} } } else P.bad = 0; } }, 4000);
 const buf = new Uint8Array(256);
 function speaking(id) {
   const an = level[id]; if (!an) return false;

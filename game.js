@@ -43,7 +43,7 @@ function connect(create) {
   const name = $('name').value.trim() || 'لاعب';
   try { localStorage.setItem('rt_name', name); } catch (e) {}
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(proto + '://' + location.host);
+  ws = new WebSocket(proto + '://' + location.host + '/ws');
   ws.onopen = () => ws.send(JSON.stringify({ t: 'join', create, name, room: $('room').value }));
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
@@ -135,7 +135,7 @@ function drawTiles(T, W, H) {
   }
   ctx.stroke();
 }
-const GCOL = { A: '#ff5a5f', B: '#3fa7ff', C: '#b36bff' };
+const GCOL = { A: '#ff5a5f', B: '#3fa7ff', C: '#b36bff', D: '#ffd23f', E: '#4cd964', F: '#ff9a3c', G: '#2ee6d6', H: '#ff7ac8' };
 function drawObjects(T, t) {
   // checkpoints
   LV.checkpoints.forEach((c, i) => {
