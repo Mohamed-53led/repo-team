@@ -45,11 +45,28 @@ function reconcile(a) {
   if (!pred) { pred = { x: a[1], y: a[2], vx: a[5], vy: 0, og: !!a[6], coyote: 0, buf: 0, prevJ: 0 }; hist.length = 0; return; }
   const h = histAt(performance.now() - rtt);
   const ex = a[1] - (h ? h.x : pred.x), ey = a[2] - (h ? h.y : pred.y);
+  (window.__errs || (window.__errs = [])).push(Math.hypot(ex, ey));
   if (Math.hypot(ex, ey) > 220) { pred.x = a[1]; pred.y = a[2]; pred.vx = a[5]; pred.vy = 0; pred.og = !!a[6]; hist.length = 0; return; }
   pred.x += ex * 0.12; pred.y += ey * 0.12; // soft pull, never a snap
 }
+let edgeMs = 0;
+setInterval(() => { if (!ws || ws.readyState !== 1) return; const t0 = performance.now(); fetch('/ping?x=' + Math.random(), { cache: 'no-store' }).then(r => r.text()).then(() => { const v = performance.now() - t0; edgeMs = edgeMs ? edgeMs * 0.6 + v * 0.4 : v; }).catch(() => {}); }, 3000);
 setInterval(() => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); }, 1000);
 
+// rope: same rule as the server (a neighbour farther than the rope pulls me back by half the excess), measured against where I see the neighbour
+function ropeClamp() {
+  if (window.__noClamp || !snap || !pred) return;
+  const al = snap.p.filter(a => a[3]); const i = al.findIndex(a => a[0] === me); if (i < 0) return;
+  for (const j of [i - 1, i + 1]) {
+    const o = al[j]; if (!o) continue; const v = view[o[0]]; if (!v || v.x === undefined) continue;
+    const dx = v.x - pred.x, dy = v.y - pred.y, d = Math.hypot(dx, dy);
+    if (d > LV.rope) {
+      const ex = (d - LV.rope) / 2, nx = dx / d, ny = dy / d, ox = pred.x, oy = pred.y;
+      pred.x += nx * ex; if (hits(pred.x, pred.y)) pred.x = ox;
+      pred.y += ny * ex; if (hits(pred.x, pred.y)) pred.y = oy;
+    }
+  }
+}
 function resize() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
 addEventListener('resize', resize); resize();
 
@@ -81,7 +98,7 @@ function connect(create) {
         v.tx = a[1]; v.ty = a[2]; v.alive = a[3]; v.pull = a[4]; v.vx = a[5]; v.g = a[6];
         if (a[0] === me) { reconcile(a); } }
       const ids = new Set(m.p.map(a => a[0])); for (const k in view) if (!ids.has(+k)) delete view[k];
-      $('statPill').textContent = '👥 ' + m.p.length + ' لاعبين · ⏱ ' + m.time + 'ث · 💀 ' + m.deaths + ' · 📶 ' + Math.round(rtt) + 'ms';
+      $('statPill').textContent = '👥 ' + m.p.length + ' لاعبين · ⏱ ' + m.time + 'ث · 💀 ' + m.deaths + ' · 📶 ' + Math.round(rtt) + 'ms (موقع ' + Math.round(edgeMs) + ')';
       $('banner').style.display = m.fin ? 'block' : 'none';
     }
   };
@@ -236,7 +253,7 @@ function loop(now) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
   if (pred && LV.phys) {
-    let rem = dt; while (rem > 0) { const h = Math.min(rem, 1 / 120); predStep(h); rem -= h; }
+    let rem = dt; while (rem > 0) { const h = Math.min(rem, 1 / 120); predStep(h); ropeClamp(); rem -= h; }
     hist.push({ t: performance.now(), x: pred.x, y: pred.y }); while (hist.length > 1 && hist[0].t < performance.now() - 3000) hist.shift();
   }
   for (const k in view) { const v = view[k]; if (v.tx === undefined) continue; if (+k === me && pred) { v.x = pred.x; v.y = pred.y; v.vx = pred.vx; v.g = pred.og ? 1 : 0; continue; } const f = 1 - Math.pow(0.0005, dt); v.x += (v.tx - v.x) * f; v.y += (v.ty - v.y) * f; }
