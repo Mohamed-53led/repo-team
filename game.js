@@ -67,7 +67,8 @@ function connect(create) {
       $('banner').style.display = m.fin ? 'block' : 'none';
     }
   };
-  ws.onclose = () => { if (LV) { $('banner').style.display = 'block'; $('banner').textContent = 'الاتصال اتقطع - اعمل ريفريش'; } };
+  ws.onerror = () => { if (!LV) $('err').textContent = 'مش قادر أتصل بالسيرفر (WebSocket فشل). السيرفر مش شغال أو الاتصال مقفول.'; };
+  ws.onclose = () => { if (!LV && !$('err').textContent) $('err').textContent = 'الاتصال بالسيرفر اتقفل قبل ما يبدأ. جرب تاني.'; if (LV) { $('banner').style.display = 'block'; $('banner').textContent = 'الاتصال اتقطع - اعمل ريفريش'; } };
 }
 $('create').onclick = () => connect(true);
 $('join').onclick = () => { if (!$('room').value) { $('err').textContent = 'اكتب كود الغرفة'; return; } connect(false); };
