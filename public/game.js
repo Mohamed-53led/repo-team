@@ -6,6 +6,7 @@ let roster = {}, snap = null, view = {}, doorOpen = {}, platesP = '';
 const PW = 24, PH = 28, OUT = '#2b2b3a';
 const keys = {};
 let camX = 0, camY = 0, zoom = 1;
+const VER = 'v3';
 // ---- client-side prediction for the local player (no input lag) ----
 let pred = null;
 function tileSolid(tx, ty) { if (tx < 0 || tx >= LV.W) return true; if (ty < 0 || ty >= LV.H) return false; return LV.rows[ty][tx] === '#'; }
@@ -18,14 +19,14 @@ function hits(x, y) {
 function predStep(dt) {
   const P = LV.phys, p = pred;
   const l = keys.ArrowLeft || keys.KeyA, r = keys.ArrowRight || keys.KeyD, j = keys.ArrowUp || keys.KeyW || keys.Space;
-  const target = ((r ? 1 : 0) - (l ? 1 : 0)) * P.SPEED, acc = p.og ? 3200 : 2200;
+  const target = ((r ? 1 : 0) - (l ? 1 : 0)) * P.SPEED, acc = p.og ? 12000 : 6000;
   if (p.vx < target) p.vx = Math.min(target, p.vx + acc * dt); else if (p.vx > target) p.vx = Math.max(target, p.vx - acc * dt);
   if (p.og) p.coyote = 0; else p.coyote += dt;
   if (j && !p.prevJ) p.buf = 0.13; else if (j && p.og) p.buf = 0.13; else p.buf = Math.max(0, p.buf - dt);
   p.prevJ = j;
   if (p.buf > 0 && p.coyote <= 0.1) { p.vy = -P.JUMP; p.og = false; p.coyote = 1; p.buf = 0; }
-  if (!j && p.vy < -280) p.vy = -280;
-  p.vy += P.GRAV * dt; if (p.vy > 900) p.vy = 900;
+  if (!j && p.vy < -340) p.vy = -340;
+  p.vy += P.GRAV * dt; if (p.vy > 1300) p.vy = 1300;
   let dy = p.vy * dt; p.y += dy; p.og = false;
   if (hits(p.x, p.y)) { const s = Math.sign(dy); let g = 0; while (hits(p.x, p.y) && g++ < 400) p.y -= s * 0.5; if (s > 0) p.og = true; p.vy = 0; }
   let dx = p.vx * dt; p.x += dx;
@@ -67,6 +68,7 @@ function reconcile(a) {
   applyCorr(ex * 0.12, ey * 0.12, 4); // on the ground: soft pull, never more than 4px in one frame
 }
 let edgeMs = 0;
+let fpsN = 0, fpsT = performance.now(), fps = 60;
 setInterval(() => { if (!ws || ws.readyState !== 1) return; const t0 = performance.now(); fetch('/ping?x=' + Math.random(), { cache: 'no-store' }).then(r => r.text()).then(() => { const v = performance.now() - t0; edgeMs = edgeMs ? edgeMs * 0.6 + v * 0.4 : v; }).catch(() => {}); }, 3000);
 setInterval(() => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); }, 1000);
 
@@ -126,7 +128,7 @@ function connect(create) {
         if (a[0] !== me) { const H = nh[a[0]] || (nh[a[0]] = []); H.push({ t: performance.now(), x: a[1], y: a[2] }); while (H.length > 90) H.shift(); }
         if (a[0] === me) { reconcile(a); } }
       const ids = new Set(m.p.map(a => a[0])); for (const k in view) if (!ids.has(+k)) delete view[k];
-      $('statPill').textContent = '👥 ' + m.p.length + ' لاعبين · ⏱ ' + m.time + 'ث · 💀 ' + m.deaths + ' · 📶 ' + Math.round(rtt) + 'ms (موقع ' + Math.round(edgeMs) + ')';
+      $('statPill').textContent = '🔖 ' + VER + ' · 🏃 ' + Math.round(LV.phys.SPEED) + ' · 👥 ' + m.p.length + ' لاعبين · ⏱ ' + m.time + 'ث · 💀 ' + m.deaths + ' · 📶 ' + Math.round(rtt) + 'ms · 📊 ' + Math.round(fps);
       $('banner').style.display = m.fin ? 'block' : 'none';
     }
   };
@@ -271,12 +273,23 @@ function drawPlayer(v, info, isMe, t) {
   if (window.RTVoice && RTVoice.speaking(info.id)) { ctx.font = '20px sans-serif'; ctx.fillText('🔊', cx + ctx.measureText(info.name).width / 2 + 14, ny + 2); }
 }
 
+function drawVersionTag() {
+  const label = VER + ' · سرعة ' + (LV && LV.phys ? Math.round(LV.phys.SPEED) : '?');
+  ctx.save();
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); // screen space, so it always sits in the corner
+  ctx.font = 'bold 15px Trebuchet MS'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(label).width + 22, h = 26, x = 12, y = innerHeight - 46;
+  rr(x, y, w, h, 9); ctx.fillStyle = '#ff7a1a'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, x + 11, y + h / 2 + 1);
+  ctx.restore();
+}
 let lastT = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   const t = now / 1000, dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  fpsN++; const fel = now - fpsT; if (fel > 500) { fps = fpsN * 1000 / fel; fpsN = 0; fpsT = now; }
   const W = cv.width, H = cv.height;
-  zoom = Math.max(0.7, Math.min(1.4, innerHeight / 640)) * devicePixelRatio;
+  zoom = Math.max(1.1, Math.min(3.0, innerHeight / 380)) * devicePixelRatio;
   const vw = W / zoom, vh = H / zoom;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
@@ -294,8 +307,12 @@ function loop(now) {
   const focus = alive.length ? alive : Object.values(view);
   if (focus.length) {
     let minX = 1e9, maxX = -1e9, sy = 0; focus.forEach(v => { minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); sy += v.y; });
-    const targetX = (minX + maxX) / 2 - vw / 2 + 40, targetY = sy / focus.length - vh * 0.55;
-    camX += (targetX - camX) * Math.min(1, dt * 5); camY += (targetY - camY) * Math.min(1, dt * 5);
+    // keep ME centred (a friend's correction must not shake the screen), with a light pull toward the group
+    const mv = pred, groupX = (minX + maxX) / 2;
+    const targetX = mv ? mv.x - vw * 0.45 + (groupX - mv.x) * 0.25 : groupX - vw / 2 + 40;
+    const targetY = (mv ? mv.y : sy / focus.length) - vh * 0.55;
+    camX += (targetX - camX) * Math.min(1, dt * 6);
+    if (Math.abs(targetY - camY) > 6) camY += (targetY - camY) * Math.min(1, dt * 4);
     camX = Math.max(0, Math.min(LV.W * T - vw, camX)); camY = Math.max(-100, Math.min(LV.H * T - vh + 40, camY));
   }
   drawBackground(vw, vh, t);
@@ -304,6 +321,7 @@ function loop(now) {
   const order = ids.map(id => view[id] && Object.assign(view[id], { id })).filter(v => v && v.alive);
   drawRope(order, T);
   ids.forEach(id => { const v = view[id]; if (v && v.alive && roster[id]) drawPlayer(v, roster[id], id === me, t); });
+  drawVersionTag();
   // dead markers
   ids.forEach(id => { const v = view[id]; if (v && !v.alive && roster[id] && id === me) { ctx.font = 'bold 28px Trebuchet MS'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = OUT; ctx.lineWidth = 6; ctx.strokeText('اتخبطت! هترجع حالًا', vw / 2, vh / 2); ctx.fillText('اتخبطت! هترجع حالًا', vw / 2, vh / 2); } });
 }
