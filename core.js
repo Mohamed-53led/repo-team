@@ -5,7 +5,7 @@ const ENV = (typeof process !== 'undefined' && process.env) || {};
 const T = 32;
 const MAX_PLAYERS = 8;
 const PW = 24, PH = 28;
-const GRAV = 1500, JUMP = 600, SPEED = 215, ROPE = 220;
+const GRAV = 2600, JUMP = 800, SPEED = 380, ROPE = 260;
 const COLORS = ['#ff5a5f', '#3fa7ff', '#ffd23f', '#4cd964', '#b36bff', '#ff9a3c', '#2ee6d6', '#ff7ac8'];
 
 const rooms = new Map();
@@ -94,7 +94,7 @@ function step(room, dt) {
   for (const p of room.players) {
     if (!p.alive) { if (now >= p.respawnAt) spawnPlayer(room, p); continue; }
     const target = (p.input.r - p.input.l) * SPEED;
-    const acc = p.onGround ? 3200 : 2200;
+    const acc = p.onGround ? 12000 : 6000;
     if (p.vx < target) p.vx = Math.min(target, p.vx + acc * dt); else if (p.vx > target) p.vx = Math.max(target, p.vx - acc * dt);
     // jump: buffering (press slightly before landing) + coyote time (slightly after leaving ledge) + variable height
     if (p.onGround) p.coyote = 0; else p.coyote = (p.coyote === undefined ? 1 : p.coyote) + dt;
@@ -103,8 +103,8 @@ function step(room, dt) {
     else p.jumpBuf = Math.max(0, (p.jumpBuf || 0) - dt);
     p.prevJ = p.input.j;
     if (p.jumpBuf > 0 && p.coyote <= 0.1) { p.vy = -JUMP; p.onGround = false; p.coyote = 1; p.jumpBuf = 0; }
-    if (!p.input.j && p.vy < -280 && !p.bot && !p.auto) p.vy = -280;
-    p.vy += GRAV * dt; if (p.vy > 900) p.vy = 900;
+    if (!p.input.j && p.vy < -340 && !p.bot && !p.auto) p.vy = -340;
+    p.vy += GRAV * dt; if (p.vy > 1300) p.vy = 1300;
   }
   // pull
   const al = alivePlayers(room);
